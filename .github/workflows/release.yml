@@ -1,7 +1,10 @@
 name: Release
 
-# Builds the Flatpak bundles for x86_64 and aarch64 and attaches them to a GitHub
-# Release. Runs on a pushed v* tag, or by hand for a tag that already exists.
+# Builds Notidesk for x86_64 and aarch64 as Flatpak bundles, .deb and .rpm packages
+# and snaps, and checks that each package installs and starts. On a pushed v* tag
+# (or by hand with an existing tag) the packages go to a GitHub Release and the
+# snaps to the Snap Store. Started by hand without a tag, it only builds and tests
+# the selected branch.
 
 on:
   push:
@@ -9,15 +12,36 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to build and release (for example v1.0.0)
-        required: true
+        description: Existing tag to build and release (for example v1.0.1). Leave empty to only build and test.
+        required: false
 
 permissions:
   contents: read
 
+env:
+  REF: ${{ inputs.tag || github.ref }}
+  RELEASE: ${{ github.event_name == 'push' || inputs.tag != '' }}
+
 jobs:
+  version:
+    name: Check version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+      - name: Tag matches Cargo.toml and metainfo
+        if: env.RELEASE == 'true'
+        run: |
+          tag="${{ inputs.tag || github.ref_name }}"
+          cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          [ "v$cargo" = "$tag" ] || { echo "Cargo.toml version $cargo doesn't match tag $tag"; exit 1; }
+          grep -q "<release version=\"$cargo\"" data/io.github.onatakduman.Notidesk.metainfo.xml \
+            || { echo "metainfo has no <release version=\"$cargo\">"; exit 1; }
+
   flatpak:
     name: Flatpak (${{ matrix.variant.arch }})
+    needs: version
     container:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
       options: --privileged
@@ -32,7 +56,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ env.REF }}
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
           manifest-path: io.github.onatakduman.Notidesk.json
@@ -40,9 +64,133 @@ jobs:
           artifact-name: notidesk-${{ matrix.variant.arch }}
           arch: ${{ matrix.variant.arch }}
 
+  deb:
+    name: .deb (${{ matrix.arch }})
+    needs: version
+    container: debian:trixie
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Install git
+        run: apt-get update -qq && apt-get install -y -qq git ca-certificates >/dev/null
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+      - run: packaging/build-deb.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-deb-${{ matrix.arch }}
+          path: dist/*.deb
+
+  rpm:
+    name: .rpm (${{ matrix.arch }})
+    needs: version
+    container: fedora:44
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Install git
+        run: dnf install -y -q git >/dev/null
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+      - run: packaging/build-rpm.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-rpm-${{ matrix.arch }}
+          path: dist/*.rpm
+
+  test-packages:
+    name: Install test (${{ matrix.image }})
+    needs: [deb, rpm]
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:trixie', 'ubuntu:26.04', 'fedora:44', 'fedora:latest']
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*-x86_64
+          merge-multiple: true
+          path: dist
+      - name: Install the package
+        run: |
+          if command -v apt-get >/dev/null; then
+            apt-get update -qq
+            apt-get install -y -qq ./dist/*.deb xvfb xauth dbus-x11 >/dev/null
+          else
+            dnf install -y -q ./dist/*.rpm xorg-x11-server-Xvfb xorg-x11-xauth dbus-x11 >/dev/null
+          fi
+      - name: App starts and keeps running
+        run: |
+          export HOME=$(mktemp -d) GSK_RENDERER=cairo NO_AT_BRIDGE=1
+          set +e
+          timeout 15 dbus-run-session -- xvfb-run -a notidesk > run.log 2>&1
+          code=$?
+          cat run.log
+          [ "$code" = 124 ] || { echo "notidesk exited early with code $code"; exit 1; }
+
+  snap:
+    name: Snap (${{ matrix.arch }})
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+      - name: Set up LXD and Snapcraft
+        run: |
+          sudo snap install lxd
+          sudo lxd waitready
+          sudo lxd init --auto
+          sudo usermod -aG lxd "$USER"
+          # Docker on the runner drops forwarded traffic, which cuts LXD containers off.
+          sudo iptables -P FORWARD ACCEPT
+          sudo snap install snapcraft --classic
+          snapcraft --version
+      - name: Build the snap
+        run: sg lxd -c "snapcraft pack --use-lxd --verbosity=brief"
+      - name: Install and start the snap
+        run: |
+          snap_file=$(ls *.snap)
+          sudo snap install --dangerous "$snap_file"
+          snap connections notidesk
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xauth >/dev/null
+          set +e
+          GSK_RENDERER=cairo timeout 25 dbus-run-session -- xvfb-run -a notidesk > run.log 2>&1
+          code=$?
+          cat run.log
+          [ "$code" = 124 ] || { echo "notidesk exited early with code $code"; exit 1; }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: snap-${{ matrix.arch }}
+          path: '*.snap'
+
   release:
     name: GitHub Release
-    needs: flatpak
+    needs: [flatpak, test-packages, snap]
+    if: ${{ github.event_name == 'push' || inputs.tag != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -55,13 +203,38 @@ jobs:
           pattern: notidesk-*
           merge-multiple: true
           path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: dist
       - name: Write release notes
         run: |
           cat > notes.md <<'EOF'
           ## Install
 
-          Notidesk isn't on Flathub yet. Download the bundle for your computer
-          (`x86_64` for most PCs, `aarch64` for ARM machines) and install it:
+          Pick the file for your system: `x86_64` / `amd64` for most PCs,
+          `aarch64` / `arm64` for ARM machines.
+
+          **Snap** (Ubuntu and most other distributions, updates itself):
+
+          ```bash
+          sudo snap install notidesk
+          ```
+
+          **Debian 13+, Ubuntu 25.04+** (`.deb`):
+
+          ```bash
+          sudo apt install ./notidesk_*_amd64.deb
+          ```
+
+          **Fedora 44+** (`.rpm`):
+
+          ```bash
+          sudo dnf install ./notidesk-*.x86_64.rpm
+          ```
+
+          **Flatpak** (any distribution; Notidesk isn't on Flathub yet):
 
           ```bash
           flatpak install --user notidesk-x86_64.flatpak
@@ -74,15 +247,39 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           ```
 
-          Bundles don't update by themselves: install the bundle from a newer release
-          to update.
+          `.deb`, `.rpm` and Flatpak bundles don't update by themselves: install the
+          file from a newer release to update. Ubuntu 24.04's GTK libraries are too old
+          for the `.deb`; use the snap or the Flatpak there.
           EOF
       - name: Create or update the release
         run: |
           ls -l dist
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.flatpak --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$TAG" dist/*.flatpak --verify-tag \
+            gh release create "$TAG" dist/* --verify-tag \
               --title "Notidesk ${TAG#v}" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
           fi
+
+  snap-store:
+    name: Publish to the Snap Store
+    needs: release
+    runs-on: ubuntu-latest
+    env:
+      SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: snap-*
+          merge-multiple: true
+          path: snaps
+      - name: Upload to the stable channel
+        run: |
+          if [ -z "$SNAPCRAFT_STORE_CREDENTIALS" ]; then
+            echo "::warning::SNAPCRAFT_STORE_CREDENTIALS isn't set; the snaps were not published."
+            exit 0
+          fi
+          sudo snap install snapcraft --classic
+          for s in snaps/*.snap; do
+            snapcraft upload "$s" --release=stable
+          done

@@ -1,0 +1,54 @@
+name: notidesk
+title: Notidesk
+summary: Desktop client for ntfy push notifications
+description: |
+  Notidesk subscribes to ntfy topics on ntfy.sh or your own server and shows a
+  desktop notification for every new message. It keeps a searchable history per
+  topic, renders Markdown, attachments and action buttons, and can publish
+  messages to any topic. It can keep running in the background and start at login.
+adopt-info: notidesk
+base: core26
+grade: stable
+confinement: strict
+license: MIT
+icon: data/icons/hicolor/512x512/apps/io.github.onatakduman.Notidesk.png
+website: https://github.com/onatakduman/Notidesk
+source-code: https://github.com/onatakduman/Notidesk
+issues: https://github.com/onatakduman/Notidesk/issues
+
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  notidesk:
+    command: bin/notidesk
+    extensions: [gnome]
+    common-id: io.github.onatakduman.Notidesk
+    desktop: usr/share/applications/io.github.onatakduman.Notidesk.desktop
+    # The app writes this file to $XDG_CONFIG_HOME/autostart when "Start at login" is on.
+    autostart: io.github.onatakduman.Notidesk.desktop
+    plugs:
+      - network
+      - network-status
+      - audio-playback
+      - unity7
+
+parts:
+  notidesk:
+    plugin: rust
+    source: .
+    rust-channel: stable
+    override-pull: |
+      craftctl default
+      craftctl set version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+    override-build: |
+      craftctl default
+      install -Dm644 data/io.github.onatakduman.Notidesk.desktop -t "$CRAFT_PART_INSTALL/usr/share/applications"
+      sed -i 's|^Icon=.*|Icon=${SNAP}/usr/share/icons/hicolor/512x512/apps/io.github.onatakduman.Notidesk.png|' \
+        "$CRAFT_PART_INSTALL/usr/share/applications/io.github.onatakduman.Notidesk.desktop"
+      install -Dm644 data/io.github.onatakduman.Notidesk.metainfo.xml -t "$CRAFT_PART_INSTALL/usr/share/metainfo"
+      for s in 64 128 256 512; do
+        install -Dm644 "data/icons/hicolor/${s}x${s}/apps/io.github.onatakduman.Notidesk.png" \
+          -t "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/${s}x${s}/apps"
+      done

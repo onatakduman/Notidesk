@@ -44,7 +44,9 @@ publish harmless test content to them, never local files or logs.
 | `tools/headless-session.sh` | Xvfb + D-Bus + dunst + notification log, for testing without a monitor |
 | `tools/install-local.sh` | Release build and per-user install without Flatpak |
 | `.github/workflows/ci.yml` | fmt, clippy `-D warnings`, tests, release build and metadata validation in a Fedora container |
-| `.github/workflows/release.yml` | Tag `v*` (or run by hand for an existing tag) → Flatpak bundles for x86_64 and aarch64 → GitHub Release |
+| `packaging/build-deb.sh`, `packaging/build-rpm.sh` | Build the `.deb` (Debian 13 container) and `.rpm` (Fedora 44 container); package metadata is in `Cargo.toml` |
+| `snap/snapcraft.yaml` | Snap (core26, GNOME extension), built with `snapcraft pack` |
+| `.github/workflows/release.yml` | Builds Flatpak, `.deb`, `.rpm` and snap for x86_64 and aarch64 and test-installs each. Tag `v*` (or run by hand with an existing tag) → GitHub Release + Snap Store; run by hand without a tag → build and test only |
 
 ## Fixing something
 
@@ -212,12 +214,31 @@ Agents may still help with research and debugging, build the Flatpak locally, an
 run the linter (see Flatpak above).
 
 For a new version: bump `version` in `Cargo.toml`, add a `<release>` entry to the
-metainfo, regenerate `cargo-sources.json` if `Cargo.lock` changed, then tag `vX.Y.Z` and
-push the tag. `release.yml` builds the Flatpak bundles and creates the GitHub Release
-(only when the user asks for a release). To rebuild an existing tag:
-`gh workflow run release.yml -f tag=vX.Y.Z` (it re-uploads the bundles).
+metainfo (the workflow checks both match the tag), regenerate `cargo-sources.json` if
+`Cargo.lock` changed, then tag `vX.Y.Z` and push the tag. `release.yml` builds every
+package, test-installs them, creates the GitHub Release and uploads the snaps to the
+Snap Store's stable channel (only when the user asks for a release). To rebuild an
+existing tag: `gh workflow run release.yml -f tag=vX.Y.Z` (it re-uploads the files).
+To only build and test packages from a branch: `gh workflow run release.yml --ref <branch>`.
 Once the app is on Flathub, the user updates the tag and commit in the Flathub repo by
 hand (agents don't edit Flathub manifests).
+
+### Packages outside Flathub
+
+- **`.deb`**: built on Debian 13 (trixie), so it needs libadwaita 1.6+ (Debian 13,
+  Ubuntu 25.04 and newer). Dependencies come from `cargo deb`'s `$auto` plus the
+  GStreamer plugins listed in `Cargo.toml`.
+- **`.rpm`**: built on Fedora 44 so it installs on 44 and newer; library requirements
+  are generated automatically.
+- **Snap**: `snap/snapcraft.yaml`, base `core26` with the `gnome` extension (GNOME 51
+  libraries, the same as the Flatpak runtime); needs Snapcraft 9.2 or newer. The app
+  writes its autostart entry with `Exec=/snap/bin/notidesk` inside a snap, because the
+  real binary path changes with every revision; the snap's `autostart:` key picks it up.
+- **Snap Store account**: the name `notidesk` and the store account belong to the user.
+  Uploads need the `SNAPCRAFT_STORE_CREDENTIALS` repository secret; without it the
+  publish job skips with a warning. Agents must never read or print it. The user creates
+  it with `snapcraft export-login --snaps=notidesk --acls package_access,package_push,package_update,package_release -`
+  and stores it with `gh secret set SNAPCRAFT_STORE_CREDENTIALS --repo onatakduman/Notidesk`.
 
 Screenshots for the store page are in `data/screenshots` and the metainfo points at
 them on `main`. Retake them when the UI changes: a fresh `NOTIDESK_DATA_DIR`, a few

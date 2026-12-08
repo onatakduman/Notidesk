@@ -108,7 +108,12 @@ fn set_autostart_file(enabled: bool) -> std::io::Result<()> {
         }
         return Ok(());
     }
-    let exe = std::env::current_exe()?;
+    // Inside a snap the binary lives under a revision-specific path that changes on
+    // every update, so point the entry at the stable /snap/bin launcher instead.
+    let exe = match std::env::var_os("SNAP_NAME") {
+        Some(name) => PathBuf::from("/snap/bin").join(name),
+        None => std::env::current_exe()?,
+    };
     std::fs::create_dir_all(path.parent().unwrap_or(&path))?;
     std::fs::write(
         &path,

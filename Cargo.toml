@@ -28,3 +28,48 @@ gst-pbutils = { package = "gstreamer-pbutils", version = "0.25" }
 lto = true
 codegen-units = 1
 strip = true
+
+# `cargo deb` (cargo-deb) builds the Debian/Ubuntu package. Build it on Debian 13 or
+# newer: Ubuntu 24.04's libadwaita is too old for this app.
+[package.metadata.deb]
+maintainer = "Onat Akduman <19240652+onatakduman@users.noreply.github.com>"
+copyright = "2026 Onat Akduman"
+license-file = ["LICENSE", "0"]
+section = "net"
+priority = "optional"
+extended-description = """\
+Notidesk subscribes to ntfy topics on ntfy.sh or your own server, shows desktop \
+notifications for new messages, keeps a searchable history and can publish messages."""
+depends = "$auto, gstreamer1.0-plugins-base"
+recommends = "gstreamer1.0-plugins-good, gstreamer1.0-pipewire | gstreamer1.0-pulseaudio"
+assets = [
+    ["target/release/notidesk", "usr/bin/", "755"],
+    ["data/io.github.onatakduman.Notidesk.desktop", "usr/share/applications/", "644"],
+    ["data/io.github.onatakduman.Notidesk.metainfo.xml", "usr/share/metainfo/", "644"],
+    ["data/icons/hicolor/64x64/apps/io.github.onatakduman.Notidesk.png", "usr/share/icons/hicolor/64x64/apps/", "644"],
+    ["data/icons/hicolor/128x128/apps/io.github.onatakduman.Notidesk.png", "usr/share/icons/hicolor/128x128/apps/", "644"],
+    ["data/icons/hicolor/256x256/apps/io.github.onatakduman.Notidesk.png", "usr/share/icons/hicolor/256x256/apps/", "644"],
+    ["data/icons/hicolor/512x512/apps/io.github.onatakduman.Notidesk.png", "usr/share/icons/hicolor/512x512/apps/", "644"],
+]
+
+# `cargo generate-rpm` (cargo-generate-rpm) builds the Fedora package from an
+# existing release build. Library requirements are found automatically.
+[package.metadata.generate-rpm]
+summary = "Desktop client for ntfy push notifications"
+release = "1"
+assets = [
+    { source = "target/release/notidesk", dest = "/usr/bin/notidesk", mode = "755" },
+    { source = "data/io.github.onatakduman.Notidesk.desktop", dest = "/usr/share/applications/io.github.onatakduman.Notidesk.desktop", mode = "644" },
+    { source = "data/io.github.onatakduman.Notidesk.metainfo.xml", dest = "/usr/share/metainfo/io.github.onatakduman.Notidesk.metainfo.xml", mode = "644" },
+    { source = "data/icons/hicolor/64x64/apps/io.github.onatakduman.Notidesk.png", dest = "/usr/share/icons/hicolor/64x64/apps/io.github.onatakduman.Notidesk.png", mode = "644" },
+    { source = "data/icons/hicolor/128x128/apps/io.github.onatakduman.Notidesk.png", dest = "/usr/share/icons/hicolor/128x128/apps/io.github.onatakduman.Notidesk.png", mode = "644" },
+    { source = "data/icons/hicolor/256x256/apps/io.github.onatakduman.Notidesk.png", dest = "/usr/share/icons/hicolor/256x256/apps/io.github.onatakduman.Notidesk.png", mode = "644" },
+    { source = "data/icons/hicolor/512x512/apps/io.github.onatakduman.Notidesk.png", dest = "/usr/share/icons/hicolor/512x512/apps/io.github.onatakduman.Notidesk.png", mode = "644" },
+    { source = "LICENSE", dest = "/usr/share/licenses/notidesk/LICENSE", mode = "644", doc = true },
+]
+
+[package.metadata.generate-rpm.requires]
+gstreamer1-plugins-base = "*"
+
+[package.metadata.generate-rpm.recommends]
+gstreamer1-plugins-good = "*"

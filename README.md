@@ -32,14 +32,20 @@ Notidesk is not affiliated with the ntfy project.
 
 ## Install
 
-The app is not on Flathub yet. Download the Flatpak bundle for your computer from the
-[latest release](https://github.com/onatakduman/Notidesk/releases/latest) and install it:
+Download the file for your system from the
+[latest release](https://github.com/onatakduman/Notidesk/releases/latest)
+(`x86_64` / `amd64` for most PCs, `aarch64` / `arm64` for ARM machines).
 
-```bash
-flatpak install --user notidesk-x86_64.flatpak   # or notidesk-aarch64.flatpak on ARM
-```
+| System | Install |
+|---|---|
+| Ubuntu and most distributions (Snap Store) | `sudo snap install notidesk` |
+| Debian 13+, Ubuntu 25.04+ | `sudo apt install ./notidesk_*_amd64.deb` |
+| Fedora 44+ | `sudo dnf install ./notidesk-*.x86_64.rpm` |
+| Any distribution (Flatpak) | `flatpak install --user notidesk-x86_64.flatpak` |
 
-Bundles don't update by themselves; install the one from a newer release to update.
+The snap updates itself. The `.deb`, `.rpm` and Flatpak files don't: install the one
+from a newer release to update. Notidesk isn't on Flathub yet. Ubuntu 24.04's GTK
+libraries are too old for the `.deb`; use the snap or the Flatpak there.
 
 To build and install it for your user without Flatpak:
 
