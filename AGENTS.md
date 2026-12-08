@@ -186,25 +186,34 @@ through portals and need no extra permission.
 to match its repository, so the repo name and `io.github.onatakduman.Notidesk` must stay
 in step.
 
-Before the first Flathub submission:
+### Flathub: agents must not do the submission
 
-1. Regenerate `cargo-sources.json` if `Cargo.lock` changed (see Flatpak above).
-2. Build the Flatpak and run Flathub's linter on a Linux machine:
-   ```bash
-   flatpak install --user flathub org.flatpak.Builder
-   flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest io.github.onatakduman.Notidesk.json
-   flatpak-builder --user --force-clean --repo=repo build-dir io.github.onatakduman.Notidesk.json
-   flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo repo
-   ```
-3. Tag `v1.0.0`, then copy the manifest for Flathub with the source switched from `dir`
-   to a `git` source pinned to that tag and its commit.
-4. Fork `flathub/flathub`, branch from `new-pr`, add the manifest and
-   `cargo-sources.json`, and open a pull request. After it's merged, updates go to
-   `flathub/io.github.onatakduman.Notidesk`.
+Flathub's [Generative AI policy](https://docs.flathub.org/docs/for-app-authors/requirements#generative-ai-policy)
+forbids AI tools from writing Flathub manifests (even with disclosure), opening or
+automating submission pull requests, or writing their descriptions, comments and
+review replies. **Agents must not fork `flathub/flathub`, prepare the submission
+manifest or open the PR.** Tell the user to do those steps by hand.
+
+What the user does for the first submission:
+
+1. Write the Flathub manifest themselves. The `io.github.onatakduman.Notidesk.json` in
+   this repo is for local builds and was written with AI help, so it can't be
+   submitted as is. `cargo-sources.json` comes from Flathub's generator and is fine.
+2. Disclose AI-generated material in the PR: most of this app's code and
+   documentation was written with an AI agent. Reviewers decide case by case;
+   disclosure doesn't guarantee acceptance.
+3. Make sure the project has some history first: Flathub generally doesn't accept
+   apps that have existed only briefly, and expects a sustained commit history and
+   tagged releases.
+4. Fork `flathub/flathub`, branch from `new-pr`, and open the PR against `new-pr`.
+
+Agents may still help with research and debugging, build the Flatpak locally, and
+run the linter (see Flatpak above).
 
 For a new version: bump `version` in `Cargo.toml`, add a `<release>` entry to the
-metainfo, tag `vX.Y.Z`, regenerate `cargo-sources.json` if `Cargo.lock` changed, and
-update the tag and commit in the Flathub repo.
+metainfo, tag `vX.Y.Z`, and regenerate `cargo-sources.json` if `Cargo.lock` changed.
+Once the app is on Flathub, the user updates the tag and commit in the Flathub repo by
+hand (agents don't edit Flathub manifests).
 
 Screenshots for the store page are in `data/screenshots` and the metainfo points at
 them on `main`. Retake them when the UI changes: a fresh `NOTIDESK_DATA_DIR`, a few
