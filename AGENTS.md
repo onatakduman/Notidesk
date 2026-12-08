@@ -234,6 +234,13 @@ hand (agents don't edit Flathub manifests).
   libraries, the same as the Flatpak runtime); needs Snapcraft 9.2 or newer. The app
   writes its autostart entry with `Exec=/snap/bin/notidesk` inside a snap, because the
   real binary path changes with every revision; the snap's `autostart:` key picks it up.
+  The `notidesk-dbus` slot lets the app own `io.github.onatakduman.Notidesk` on the
+  session bus; without it the app exits at start with "not allowed to own the service".
+  Testing a snap in CI needs the user's systemd session bus (`loginctl enable-linger`),
+  not `dbus-run-session`.
+- **Flatpak in CI** is built with `flatpak-builder --user` straight on the Ubuntu runner.
+  The `flatpak-github-actions` container failed with "Invalid cross-device link" while
+  updating the GNOME SDK, so don't switch back without checking.
 - **Snap Store account**: the name `notidesk` and the store account belong to the user.
   Uploads need the `SNAPCRAFT_STORE_CREDENTIALS` repository secret; without it the
   publish job skips with a warning. Agents must never read or print it. The user creates

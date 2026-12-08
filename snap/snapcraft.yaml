@@ -20,6 +20,13 @@ platforms:
   amd64:
   arm64:
 
+# The app owns its application ID on the session bus (single instance, activation).
+slots:
+  notidesk-dbus:
+    interface: dbus
+    bus: session
+    name: io.github.onatakduman.Notidesk
+
 apps:
   notidesk:
     command: bin/notidesk
@@ -33,6 +40,8 @@ apps:
       - network-status
       - audio-playback
       - unity7
+    slots:
+      - notidesk-dbus
 
 parts:
   notidesk:
