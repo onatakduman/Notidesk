@@ -177,8 +177,14 @@ jobs:
           sudo snap install --dangerous "$snap_file"
           snap connections notidesk
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xauth >/dev/null
+          # Snaps need the user's systemd session bus (a private dbus-run-session bus
+          # isn't enough for snap run to track the app), so start the user manager.
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR=/run/user/$(id -u)
+          for i in $(seq 30); do [ -S "$XDG_RUNTIME_DIR/bus" ] && break; sleep 1; done
+          export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
           set +e
-          GSK_RENDERER=cairo timeout 25 dbus-run-session -- xvfb-run -a notidesk > run.log 2>&1
+          GSK_RENDERER=cairo timeout 25 xvfb-run -a notidesk > run.log 2>&1
           code=$?
           cat run.log
           [ "$code" = 124 ] || { echo "notidesk exited early with code $code"; exit 1; }
