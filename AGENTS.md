@@ -44,6 +44,7 @@ publish harmless test content to them, never local files or logs.
 | `tools/headless-session.sh` | Xvfb + D-Bus + dunst + notification log, for testing without a monitor |
 | `tools/install-local.sh` | Release build and per-user install without Flatpak |
 | `.github/workflows/ci.yml` | fmt, clippy `-D warnings`, tests, release build and metadata validation in a Fedora container |
+| `.github/workflows/release.yml` | Tag `v*` (or run by hand for an existing tag) → Flatpak bundles for x86_64 and aarch64 → GitHub Release |
 
 ## Fixing something
 
@@ -211,7 +212,10 @@ Agents may still help with research and debugging, build the Flatpak locally, an
 run the linter (see Flatpak above).
 
 For a new version: bump `version` in `Cargo.toml`, add a `<release>` entry to the
-metainfo, tag `vX.Y.Z`, and regenerate `cargo-sources.json` if `Cargo.lock` changed.
+metainfo, regenerate `cargo-sources.json` if `Cargo.lock` changed, then tag `vX.Y.Z` and
+push the tag. `release.yml` builds the Flatpak bundles and creates the GitHub Release
+(only when the user asks for a release). To rebuild an existing tag:
+`gh workflow run release.yml -f tag=vX.Y.Z` (it re-uploads the bundles).
 Once the app is on Flathub, the user updates the tag and commit in the Flathub repo by
 hand (agents don't edit Flathub manifests).
 

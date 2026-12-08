@@ -32,8 +32,16 @@ Notidesk is not affiliated with the ntfy project.
 
 ## Install
 
-Flatpak packaging is in `io.github.onatakduman.Notidesk.json`; the app is not on
-Flathub yet. To build and install it for your user without Flatpak:
+The app is not on Flathub yet. Download the Flatpak bundle for your computer from the
+[latest release](https://github.com/onatakduman/Notidesk/releases/latest) and install it:
+
+```bash
+flatpak install --user notidesk-x86_64.flatpak   # or notidesk-aarch64.flatpak on ARM
+```
+
+Bundles don't update by themselves; install the one from a newer release to update.
+
+To build and install it for your user without Flatpak:
 
 ```bash
 # Fedora

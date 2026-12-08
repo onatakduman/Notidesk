@@ -1,0 +1,88 @@
+name: Release
+
+# Builds the Flatpak bundles for x86_64 and aarch64 and attaches them to a GitHub
+# Release. Runs on a pushed v* tag, or by hand for a tag that already exists.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build and release (for example v1.0.0)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  flatpak:
+    name: Flatpak (${{ matrix.variant.arch }})
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    strategy:
+      matrix:
+        variant:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.variant.runner }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: io.github.onatakduman.Notidesk.json
+          bundle: notidesk-${{ matrix.variant.arch }}.flatpak
+          artifact-name: notidesk-${{ matrix.variant.arch }}
+          arch: ${{ matrix.variant.arch }}
+
+  release:
+    name: GitHub Release
+    needs: flatpak
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: notidesk-*
+          merge-multiple: true
+          path: dist
+      - name: Write release notes
+        run: |
+          cat > notes.md <<'EOF'
+          ## Install
+
+          Notidesk isn't on Flathub yet. Download the bundle for your computer
+          (`x86_64` for most PCs, `aarch64` for ARM machines) and install it:
+
+          ```bash
+          flatpak install --user notidesk-x86_64.flatpak
+          ```
+
+          Flatpak downloads the GNOME runtime from Flathub on its own. If your system
+          doesn't have the Flathub remote yet, add it first:
+
+          ```bash
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          ```
+
+          Bundles don't update by themselves: install the bundle from a newer release
+          to update.
+          EOF
+      - name: Create or update the release
+        run: |
+          ls -l dist
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.flatpak --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" dist/*.flatpak --verify-tag \
+              --title "Notidesk ${TAG#v}" --notes-file notes.md --repo "$GITHUB_REPOSITORY"
+          fi
