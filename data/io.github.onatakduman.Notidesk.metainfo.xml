@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.onatakduman.Notidesk</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Notidesk</name>
+  <summary>Receive and send ntfy push notifications</summary>
+  <developer id="io.github.onatakduman">
+    <name>Onat Akduman</name>
+  </developer>
+  <description>
+    <p>
+      Notidesk is a desktop client for ntfy, the simple HTTP-based publish–subscribe
+      notification service. Subscribe to topics on ntfy.sh or your own server and get
+      desktop notifications the moment a message arrives.
+    </p>
+    <ul>
+      <li>Subscribe to topics on any ntfy server, with access tokens or username and password</li>
+      <li>Messages that arrived while the app was closed are fetched when it starts again</li>
+      <li>Markdown, tag emoji, priorities, click links, attachments with image previews</li>
+      <li>Action buttons (open a link, send an HTTP request, copy text) in the app and in notifications</li>
+      <li>Publish messages with every ntfy option, including files, delays and actions</li>
+      <li>Search the feed, and give each topic its own icon and colour</li>
+      <li>Notification sounds, a separate sound for high-priority messages, and your own audio files</li>
+      <li>An unread badge on the dock or taskbar icon</li>
+      <li>Connect an Agent: copy-ready snippets so Claude Code, Codex or any script can notify you when it finishes</li>
+      <li>Keeps running in the background and can start when you log in</li>
+      <li>English and Turkish</li>
+    </ul>
+    <p>Notidesk is not affiliated with the ntfy project.</p>
+  </description>
+  <launchable type="desktop-id">io.github.onatakduman.Notidesk.desktop</launchable>
+  <provides>
+    <binary>notidesk</binary>
+  </provides>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/onatakduman/Notidesk/main/data/screenshots/feed.png</image>
+      <caption>Messages from all your topics in one feed</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/onatakduman/Notidesk/main/data/screenshots/edit-topic.png</image>
+      <caption>Give each topic its own icon and colour</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/onatakduman/Notidesk/main/data/screenshots/connect-agent.png</image>
+      <caption>Let Claude Code, Codex or any script notify you</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/onatakduman/Notidesk/main/data/screenshots/notification-settings.png</image>
+      <caption>Notification and sound settings</caption>
+    </screenshot>
+  </screenshots>
+  <url type="homepage">https://github.com/onatakduman/Notidesk</url>
+  <url type="bugtracker">https://github.com/onatakduman/Notidesk/issues</url>
+  <url type="vcs-browser">https://github.com/onatakduman/Notidesk</url>
+  <categories>
+    <category>Network</category>
+  </categories>
+  <keywords>
+    <keyword>ntfy</keyword>
+    <keyword>notifications</keyword>
+    <keyword>push</keyword>
+  </keywords>
+  <branding>
+    <color type="primary" scheme_preference="light">#8fd3c1</color>
+    <color type="primary" scheme_preference="dark">#1f5c4f</color>
+  </branding>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-08">
+      <description>
+        <p>First release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

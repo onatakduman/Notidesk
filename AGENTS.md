@@ -1,0 +1,205 @@
+# AGENTS.md
+
+Guide for coding agents working on **Notidesk for Linux**, a GTK4 + libadwaita desktop
+client for [ntfy](https://ntfy.sh), written in Rust. Sister apps: Notidesk for Windows
+(`ntfy-desktop-windows`, Microsoft Store) and Notidesk for Mac (`ntfy-desktop-macos`,
+App Store). Feature behaviour should stay in line with the Mac app.
+
+This repository is public: never write secrets, tokens, private hostnames or personal
+data into files, commits, issues or logs. Test topics on ntfy.sh are public too: only
+publish harmless test content to them, never local files or logs.
+
+## Stack
+
+- Rust (MSRV in `Cargo.toml`), gtk4-rs 0.11 (GTK ≥ 4.14), libadwaita-rs 0.9
+  (libadwaita ≥ 1.6), soup3 for HTTP, serde for JSON, pulldown-cmark for Markdown,
+  gstreamer-rs 0.25 for notification sounds.
+- Everything runs on the GLib main loop (`glib::spawn_future_local`); the only work
+  off it is the GStreamer probe of an imported sound (`gio::spawn_blocking`). Shared state is `Rc<RefCell<…>>`: never hold a borrow across an `.await`.
+- App ID `io.github.onatakduman.Notidesk` (desktop file, metainfo, icons).
+  Don't change it: notifications, autostart and the Flatpak all key off it.
+- Every feature is free. The Store/App Store "Supporter" purchase does not exist here.
+- Target distribution: Flatpak (Flathub). A plain install works too
+  (`tools/install-local.sh`).
+
+## Layout
+
+| Path | What lives there |
+|---|---|
+| `src/main.rs` | Entry point, CSS, `--background` flag, app lifecycle signals |
+| `src/application.rs` | `App`: settings side effects, unread counts and the unread indicator, notification gating and sounds, rebuilding the UI after a language change, app actions and shortcuts, About dialog |
+| `src/manager.rs` | ntfy streaming (`/json?since=`), 100 s idle watchdog, backoff (reset after `open`), resume point, own-message filter, history, publishing |
+| `src/notify.rs` | Desktop notifications (`GNotification`: portal in Flatpak, FDO outside), priority mapping, action buttons, images |
+| `src/system.rs` | Flatpak detection, Background portal / autostart file and status text, launcher unread badge, network monitor, logind resume signal |
+| `src/persistence.rs` | JSON state in `$XDG_DATA_HOME/notidesk` (`subscriptions.json`, `messages.json`, `settings.json`), files mode 0600; `NOTIDESK_DATA_DIR` overrides the folder |
+| `src/models.rs` | Message, Subscription, Settings, auth headers, URL helpers, avatar colours, search matching |
+| `src/i18n.rs`, `src/i18n_tr.rs` | UI language (System / English / Türkçe) and the Turkish string table |
+| `src/sound.rs` | Built-in sounds (synthesized WAVs), custom sound import and playback with GStreamer |
+| `src/markdown.rs` | Markdown → Pango blocks, plain-text conversion for notifications, link detection |
+| `src/actions.rs` | Message action buttons (view / http / copy); only http, https and mailto URLs are opened |
+| `src/emoji.rs` | Tag → emoji table (generated from the Mac app's list) |
+| `src/ui/` | Window (sidebar, search, feed), message card, topic avatars (`avatar.rs`), subscribe/edit/publish/account dialogs, Connect an Agent (`agent.rs`), preferences |
+| `data/` | CSS, desktop file, metainfo, hicolor icons |
+| `io.github.onatakduman.Notidesk.json` | Flatpak manifest (GNOME 51 runtime, rust-stable SDK extension) |
+| `tools/headless-session.sh` | Xvfb + D-Bus + dunst + notification log, for testing without a monitor |
+| `tools/install-local.sh` | Release build and per-user install without Flatpak |
+| `.github/workflows/ci.yml` | fmt, clippy `-D warnings`, tests, release build and metadata validation in a Fedora container |
+
+## Fixing something
+
+1. **Reproduce first.** Read the issue, find the code path, and reproduce it in a Linux
+   session (VM, container with `tools/headless-session.sh`, or a desktop).
+2. **Build.** Needs GTK 4, libadwaita, libsoup 3 and GStreamer development packages
+   (Fedora: `gtk4-devel libadwaita-devel libsoup3-devel gstreamer1-devel
+   gstreamer1-plugins-base-devel`; Debian/Ubuntu need a release with libadwaita ≥ 1.6:
+   `libgtk-4-dev libadwaita-1-dev libsoup-3.0-dev libgstreamer1.0-dev
+   libgstreamer-plugins-base1.0-dev`).
+   ```bash
+   cargo fmt
+   cargo clippy --all-targets -- -D warnings
+   cargo test
+   cargo run
+   ```
+   Keep clippy at zero warnings; CI runs it with `-D warnings`.
+3. **On macOS**, build and run inside a Fedora container (GTK on macOS is not the
+   target):
+   ```bash
+   docker run -d --name notidesk-dev -v "$PWD":/src -w /src fedora:latest sleep infinity
+   docker exec notidesk-dev dnf install -y gcc gtk4-devel libadwaita-devel libsoup3-devel \
+     gstreamer1-devel gstreamer1-plugins-base-devel gstreamer1-plugins-good \
+     xorg-x11-server-Xvfb dbus-x11 dunst ImageMagick xdotool procps-ng glib-networking
+   # install rustup, then:
+   docker exec notidesk-dev bash -c 'source tools/headless-session.sh; cargo run'
+   ```
+   `dbus-uuidgen > /etc/machine-id` once in a fresh container, or D-Bus refuses to start.
+4. **Verify in the running app**, not just the build:
+   - Use a fresh data folder: `NOTIDESK_DATA_DIR=/tmp/nd cargo run`.
+   - Publish a test message from outside (`curl -d hi ntfy.sh/<random-test-topic>`)
+     and confirm the card and the notification (`$NOTIFY_LOG` in the headless session).
+   - Messages sent from the app itself (Publish dialog) must appear in the feed
+     **without** a notification.
+   - Quit, publish while it's closed, start again: the missed messages appear once
+     (no duplicates, `since=` catch-up).
+   - Closing the window keeps the app running when "Run in background" is on;
+     launching it again brings the window back.
+   - Editing only a topic's name, look or mute must not restart its stream (compare
+     the process's socket inodes in `/proc/<pid>/fd` before and after).
+   - The unread indicator: `dbus-monitor "interface=com.canonical.Unity.LauncherEntry"`
+     shows `count` going up with new messages and to 0 once they're read.
+   - Screenshots: `import -window root /tmp/shot.png`; input: `xdotool` (it can't type
+     non-ASCII letters in the container; accent-insensitive search has a unit test).
+5. **Commit** with an imperative subject and a body that explains why (see `git log`).
+   Do **not** add `Co-Authored-By` or `Claude-Session` trailers. The git identity comes
+   from the workspace config; don't override it.
+
+### Pitfalls we already hit
+
+- **GTK calls before startup panic** ("GTK has not been initialized"):
+  anything that touches GTK (`set_default_icon_name`, CSS providers) belongs in
+  `connect_startup`, not in `main`.
+- **Icon names:** not every symbolic icon exists in the Adwaita theme. Check the name
+  in a running app (a missing icon renders as a blank or "broken image" box).
+- **Images that fail to load** must leave the file card visible; only swap to the
+  picture after the texture loads. Message icons stay hidden until loaded.
+- **`NetworkMonitor` fires `network-changed` at startup.** Only reconnect after a
+  real down → up transition (`was_down` starts false).
+- **Containers have no system bus**, so the logind resume signal is skipped there
+  (logged at info). Test resume on a real desktop or VM.
+- **Don't use `gtk::MediaFile` for sounds.** It always builds GTK's GL video sink, and
+  libepoxy aborts the whole process when no GLES library is installed. `sound.rs` uses
+  an audio-only GStreamer `playbin` and `Discoverer` instead.
+- **A `css_classes([...])` builder call replaces classes set earlier**, including the
+  `monospace` class that `.monospace(true)` adds. List every class there.
+- **`hexpand` leaks up from children.** A centred child with `hexpand(true)` makes its
+  parent expand unless the parent sets `hexpand(false)` explicitly (see `avatar.rs`).
+- **Credentials go only to their own server:** attachments and icons are fetched with
+  auth only when `url_on_server` matches the message's server.
+
+## Matching the other platforms
+
+Behaviour follows the Mac app (`ntfy-desktop-macos`). Notes on how each shared
+feature maps to Linux:
+
+- **Unread indicator.** Linux has no universal tray. While anything is unread the app
+  sends the Unity `LauncherEntry` count (shown as a badge by GNOME's Dash to Dock,
+  KDE's task manager and others) and, in the Background portal's status text, "N
+  unread messages".
+- **Sounds.** Desktop notification servers don't let an app choose a sound, so the
+  app plays it itself for messages of priority 3 and up. Built-in sounds are
+  synthesized (no audio files or licenses ship); imported sounds (≤ 30 s, ≤ 20 MB) are
+  copied to `<data folder>/sounds`.
+- **Topic avatars.** The palette and the name → colour hash match the Mac app, so a
+  topic has the same colour on both. Icons are Adwaita symbolic names.
+- **Connect an Agent.** The snippets match the Mac app's word for word; keep them in
+  sync (tests in `ui/agent.rs`).
+
+## Translations
+
+UI strings are English in the code, wrapped in `tr("…")`, `trf("… {} …", &[..])` or
+`count(n, "one", "many")` from `src/i18n.rs`. Turkish lives in `src/i18n_tr.rs` as
+`(English, Turkish)` pairs; take wording from the Mac app's `Localizable.xcstrings`
+where it exists. `cargo test` fails if a wrapped string has no Turkish entry or if the
+`{}` placeholder counts differ. Changing the language rebuilds the window
+(`App::reload_ui`), so no restart is needed.
+
+## Flatpak
+
+Build and run locally (needs `flatpak-builder` and Flathub's GNOME 51 SDK):
+
+```bash
+flatpak install --user flathub org.gnome.Sdk//51 org.gnome.Platform//51 \
+  org.freedesktop.Sdk.Extension.rust-stable//26.08
+flatpak-builder --user --install --force-clean build-dir io.github.onatakduman.Notidesk.json
+flatpak run io.github.onatakduman.Notidesk
+```
+
+The manifest builds offline from `cargo-sources.json`, which is generated from
+`Cargo.lock` with Flathub's
+[`flatpak-cargo-generator.py`](https://github.com/flatpak/flatpak-builder-tools/tree/master/cargo)
+(`python3 flatpak-cargo-generator.py Cargo.lock -o cargo-sources.json`). Regenerate it
+whenever `Cargo.lock` changes. It is **not in the repo yet**: generate it before the
+first Flatpak build.
+
+Sandbox permissions and why:
+
+| Permission | Why |
+|---|---|
+| `--share=network` | ntfy streams and publishing |
+| `--socket=wayland`, `--socket=fallback-x11`, `--share=ipc`, `--device=dri` | Display |
+| `--socket=pulseaudio` | Notification sounds |
+| `--system-talk-name=org.freedesktop.login1` | Reconnect right after the computer wakes from sleep |
+
+Notifications, background running, autostart, file choosing and opening links all go
+through portals and need no extra permission.
+
+## Releasing
+
+**Only publish when the user asks for it.** The code lives at
+`github.com/onatakduman/Notidesk` (public, MIT). Flathub requires an `io.github.*` app ID
+to match its repository, so the repo name and `io.github.onatakduman.Notidesk` must stay
+in step.
+
+Before the first Flathub submission:
+
+1. Generate `cargo-sources.json` (see Flatpak above).
+2. Build the Flatpak and run Flathub's linter on a Linux machine:
+   ```bash
+   flatpak install --user flathub org.flatpak.Builder
+   flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest io.github.onatakduman.Notidesk.json
+   flatpak-builder --user --force-clean --repo=repo build-dir io.github.onatakduman.Notidesk.json
+   flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo repo
+   ```
+3. Tag `v1.0.0`, then copy the manifest for Flathub with the source switched from `dir`
+   to a `git` source pinned to that tag and its commit.
+4. Fork `flathub/flathub`, branch from `new-pr`, add the manifest and
+   `cargo-sources.json`, and open a pull request. After it's merged, updates go to
+   `flathub/io.github.onatakduman.Notidesk`.
+
+For a new version: bump `version` in `Cargo.toml`, add a `<release>` entry to the
+metainfo, tag `vX.Y.Z`, regenerate `cargo-sources.json` if `Cargo.lock` changed, and
+update the tag and commit in the Flathub repo.
+
+Screenshots for the store page are in `data/screenshots` and the metainfo points at
+them on `main`. Retake them when the UI changes: a fresh `NOTIDESK_DATA_DIR`, a few
+demo topics with labels, icons and colours, harmless demo messages, English UI, and
+`import -window <window id>` (popovers are separate windows and won't show).

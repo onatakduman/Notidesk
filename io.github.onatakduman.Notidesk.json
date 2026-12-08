@@ -1,0 +1,41 @@
+{
+  "id": "io.github.onatakduman.Notidesk",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "51",
+  "sdk": "org.gnome.Sdk",
+  "sdk-extensions": ["org.freedesktop.Sdk.Extension.rust-stable"],
+  "command": "notidesk",
+  "finish-args": [
+    "--share=network",
+    "--share=ipc",
+    "--socket=wayland",
+    "--socket=fallback-x11",
+    "--device=dri",
+    "--socket=pulseaudio",
+    "--system-talk-name=org.freedesktop.login1"
+  ],
+  "build-options": {
+    "append-path": "/usr/lib/sdk/rust-stable/bin",
+    "env": {
+      "CARGO_HOME": "/run/build/notidesk/cargo",
+      "CARGO_NET_OFFLINE": "true"
+    }
+  },
+  "modules": [
+    {
+      "name": "notidesk",
+      "buildsystem": "simple",
+      "build-commands": [
+        "cargo --offline build --release --locked",
+        "install -Dm755 target/release/notidesk -t /app/bin",
+        "install -Dm644 data/io.github.onatakduman.Notidesk.desktop -t /app/share/applications",
+        "install -Dm644 data/io.github.onatakduman.Notidesk.metainfo.xml -t /app/share/metainfo",
+        "for s in 64 128 256 512; do install -Dm644 data/icons/hicolor/${s}x${s}/apps/io.github.onatakduman.Notidesk.png -t /app/share/icons/hicolor/${s}x${s}/apps; done"
+      ],
+      "sources": [
+        { "type": "dir", "path": ".", "skip": ["target", ".flatpak-builder", "build-dir", "repo"] },
+        "cargo-sources.json"
+      ]
+    }
+  ]
+}

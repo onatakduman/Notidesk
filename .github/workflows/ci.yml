@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test (Fedora)
+    runs-on: ubuntu-latest
+    # Ubuntu's GTK/libadwaita are too old for this app; Fedora ships current GNOME libraries.
+    container: fedora:latest
+    steps:
+      - name: Install system packages
+        run: dnf install -y gcc git gtk4-devel libadwaita-devel libsoup3-devel gstreamer1-devel gstreamer1-plugins-base-devel desktop-file-utils appstream
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Test
+        run: cargo test --locked
+      - name: Release build
+        run: cargo build --release --locked
+      - name: Validate desktop file and metainfo
+        run: |
+          desktop-file-validate data/io.github.onatakduman.Notidesk.desktop
+          appstreamcli validate --no-net data/io.github.onatakduman.Notidesk.metainfo.xml

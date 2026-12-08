@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Notidesk
+GenericName=Push Notifications
+Comment=Receive and send ntfy push notifications
+Exec=notidesk
+Icon=io.github.onatakduman.Notidesk
+Terminal=false
+Categories=Network;GTK;
+Keywords=ntfy;notifications;push;alerts;publish;
+StartupNotify=true
+X-GNOME-UsesNotifications=true
