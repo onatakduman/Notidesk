@@ -57,6 +57,8 @@ jobs:
           ref: ${{ env.REF }}
       - name: Install flatpak-builder
         run: |
+          # Rebuilding the man-db index can stall apt for most of an hour on the runner.
+          sudo rm -f /var/lib/man-db/auto-update
           sudo apt-get update -qq
           sudo apt-get install -y -qq flatpak flatpak-builder >/dev/null
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -187,6 +189,7 @@ jobs:
           snap_file=$(ls *.snap)
           sudo snap install --dangerous "$snap_file"
           snap connections notidesk
+          sudo rm -f /var/lib/man-db/auto-update
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xauth >/dev/null
           # Snaps need the user's systemd session bus (a private dbus-run-session bus
           # isn't enough for snap run to track the app), so start the user manager.
