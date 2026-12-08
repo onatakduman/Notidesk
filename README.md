@@ -2,7 +2,7 @@
 
 A native desktop client for [ntfy](https://ntfy.sh) push notifications, built with
 GTK 4 and libadwaita. Also available for
-[Windows](https://github.com/onatakduman/ntfy-desktop-windows) and Mac.
+[Windows](https://github.com/onatakduman/notidesk-windows) and Mac.
 
 Notidesk is not affiliated with the ntfy project.
 

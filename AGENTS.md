@@ -2,7 +2,7 @@
 
 Guide for coding agents working on **Notidesk for Linux**, a GTK4 + libadwaita desktop
 client for [ntfy](https://ntfy.sh), written in Rust. Sister apps: Notidesk for Windows
-(`ntfy-desktop-windows`, Microsoft Store) and Notidesk for Mac (`ntfy-desktop-macos`,
+(repo `notidesk-windows`, Microsoft Store) and Notidesk for Mac (repo `notidesk-macos`,
 App Store). Feature behaviour should stay in line with the Mac app.
 
 This repository is public: never write secrets, tokens, private hostnames or personal
@@ -118,7 +118,7 @@ publish harmless test content to them, never local files or logs.
 
 ## Matching the other platforms
 
-Behaviour follows the Mac app (`ntfy-desktop-macos`). Notes on how each shared
+Behaviour follows the Mac app (repo `notidesk-macos`). Notes on how each shared
 feature maps to Linux:
 
 - **Unread indicator.** Linux has no universal tray. While anything is unread the app
