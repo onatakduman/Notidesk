@@ -18,7 +18,7 @@ jobs:
     steps:
       - name: Install system packages
         run: dnf install -y gcc git gtk4-devel libadwaita-devel libsoup3-devel gstreamer1-devel gstreamer1-plugins-base-devel desktop-file-utils appstream
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt

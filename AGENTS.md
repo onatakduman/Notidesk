@@ -157,8 +157,15 @@ The manifest builds offline from `cargo-sources.json`, which is generated from
 `Cargo.lock` with Flathub's
 [`flatpak-cargo-generator.py`](https://github.com/flatpak/flatpak-builder-tools/tree/master/cargo)
 (`python3 flatpak-cargo-generator.py Cargo.lock -o cargo-sources.json`). Regenerate it
-whenever `Cargo.lock` changes. It is **not in the repo yet**: generate it before the
-first Flatpak build.
+whenever `Cargo.lock` changes (it needs `python3-aiohttp` and `python3-tomlkit`).
+
+On macOS, build in a **privileged** Fedora container (`docker run --privileged`):
+Flatpak's sandbox can't create namespaces in an ordinary one. Mount the repo read-only
+and keep flatpak-builder's state outside it (`--state-dir`, build dir and repo in
+`/work`). A local `flatpak-builder-lint repo` reports
+`appstream-external-screenshot-url` and `appstream-remote-icon-not-mirrored` even with
+`--mirror-screenshots-url`: the screenshots and icons only exist on Flathub's media
+server after Flathub builds the app.
 
 Sandbox permissions and why:
 
@@ -181,7 +188,7 @@ in step.
 
 Before the first Flathub submission:
 
-1. Generate `cargo-sources.json` (see Flatpak above).
+1. Regenerate `cargo-sources.json` if `Cargo.lock` changed (see Flatpak above).
 2. Build the Flatpak and run Flathub's linter on a Linux machine:
    ```bash
    flatpak install --user flathub org.flatpak.Builder
